@@ -1,0 +1,43 @@
+name: Windows Remote Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: 'Session duration in minutes (max 360)'
+        required: true
+        default: '60'
+
+jobs:
+  rdp:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Install and Connect Tailscale
+        uses: tailscale/github-action@v2
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Get Tailscale IP
+        shell: powershell
+        run: |
+          $ip = tailscale ip -4
+          echo "=========================================="
+          echo "Connect via RustDesk using IP: $ip"
+          echo "=========================================="
+
+      - name: Download and Setup RustDesk
+        shell: powershell
+        run: |
+          $url = "https://github.com"
+          Invoke-WebRequest -Uri $url -OutFile "rustdesk.exe"
+          Start-Process -FilePath ".\rustdesk.exe" -ArgumentList "--silent-install" -Wait
+          Start-Sleep -Seconds 5
+          & "C:\Program Files\RustDesk\rustdesk.exe" --password "${{ secrets.RUSTDESK_PASSWORD }}"
+
+      - name: Keep Session Alive
+        shell: powershell
+        run: |
+          $seconds = [int]${{ github.event.inputs.duration }} * 60
+          Start-Sleep -Seconds $seconds
